@@ -16,6 +16,12 @@
     .btn { display: inline-block; margin-top: 10px; background: #c81e3a; color: #fff; text-decoration: none; padding: 8px 18px; border-radius: 8px; }
     .btn:hover, .btn:focus-visible { background: #6d28d9; }
     footer { text-align: center; padding: 32px 16px; color: #6b7280; }
+    button.btn { border: 0; font: inherit; cursor: pointer; }
+    .box { max-width: 520px; margin: 0 auto; padding: 0 16px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ddd6fe; }
+    .row button { width: 32px; height: 32px; border: 1px solid #6d28d9; border-radius: 6px; background: #fff; color: #6d28d9; cursor: pointer; }
+    label { display: block; margin-top: 12px; }
+    input, select, textarea { width: 100%; padding: 10px; font: inherit; border: 1px solid #ddd6fe; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -31,31 +37,101 @@
       <img class="photo" src="cases.jpg" alt="كفرات">
       <h3>كفرات</h3>
       <p>السعر: 1.80 ريال</p>
-      <a class="btn" href="https://wa.me/966544140170">اطلب واتساب</a>
+      <button type="button" class="btn add">أضف للسلة</button>
     </div>
     <div class="card">
       <img class="photo" src="charger.jpg" alt="شواحن">
       <h3>شواحن</h3>
       <p>السعر: 1.80 ريال</p>
-      <a class="btn" href="https://wa.me/966544140170">اطلب واتساب</a>
+      <button type="button" class="btn add">أضف للسلة</button>
     </div>
     <div class="card">
       <img class="photo" src="headphones.jpg" alt="سماعات">
       <h3>سماعات</h3>
       <p>السعر: 1.80 ريال</p>
-      <a class="btn" href="https://wa.me/966544140170">اطلب واتساب</a>
+      <button type="button" class="btn add">أضف للسلة</button>
     </div>
     <div class="card">
       <img class="photo" src="powerbank.jpg" alt="شاحن متنقل">
       <h3>شاحن متنقل</h3>
       <p>السعر: 1.80 ريال</p>
-      <a class="btn" href="https://wa.me/966544140170">اطلب واتساب</a>
+      <button type="button" class="btn add">أضف للسلة</button>
     </div>
   </div>
 
+  <h2>السلة</h2>
+  <div class="box">
+    <div id="cart">السلة فاضية</div>
+    <p><strong>المجموع: <span id="total">0.00</span> ريال</strong></p>
+    <form name="orders" method="POST" data-netlify="true" id="order">
+      <input type="hidden" name="form-name" value="orders">
+      <input type="hidden" name="order" id="items">
+      <input type="hidden" name="total" id="sum">
+      <label>الاسم<input name="name" required></label>
+      <label>رقم الجوال<input name="phone" type="tel" required></label>
+      <label>المدينة والحي والعنوان<textarea name="address" required></textarea></label>
+      <label>طريقة الدفع
+        <select name="payment">
+          <option>الدفع عند الاستلام</option>
+          <option>تحويل بنكي (نرسل لك بيانات الحساب بعد تأكيد الطلب)</option>
+        </select>
+      </label>
+      <button class="btn" type="submit">أرسل الطلب</button>
+      <p id="msg" role="status"></p>
+    </form>
+  </div>
+
   <footer>
-    <p>تواصل معنا عبر الواتساب</p>
+    <p>متجر مصعب</p>
   </footer>
+
+  <script>
+    var cart = {};
+    var $ = function (id) { return document.getElementById(id); };
+    function draw() {
+      var total = 0, lines = [];
+      $('cart').textContent = '';
+      Object.keys(cart).forEach(function (n) {
+        var i = cart[n];
+        total += i.price * i.qty;
+        lines.push(n + ' × ' + i.qty);
+        var row = document.createElement('div'); row.className = 'row';
+        var t = document.createElement('span'); t.textContent = n + ' × ' + i.qty; row.appendChild(t);
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '−';
+        b.setAttribute('aria-label', 'إنقاص ' + n);
+        b.onclick = function () { if (--i.qty === 0) delete cart[n]; draw(); };
+        row.appendChild(b); $('cart').appendChild(row);
+      });
+      if (!lines.length) $('cart').textContent = 'السلة فاضية';
+      $('total').textContent = total.toFixed(2);
+      $('items').value = lines.join('، ');
+      $('sum').value = total.toFixed(2);
+    }
+    document.querySelectorAll('.add').forEach(function (b) {
+      b.onclick = function () {
+        var c = b.closest('.card'), n = c.querySelector('h3').textContent;
+        var price = parseFloat(c.querySelector('p').textContent.replace(/[^0-9.]/g, ''));
+        cart[n] = cart[n] || { price: price, qty: 0 };
+        cart[n].qty++;
+        $('msg').textContent = '';
+        draw();
+      };
+    });
+    $('order').onsubmit = function (e) {
+      e.preventDefault();
+      if (!$('items').value) { $('msg').textContent = 'أضف منتج للسلة أول'; return; }
+      var f = e.target, send = f.querySelector('[type=submit]');
+      send.disabled = true;
+      fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() })
+        .then(function (r) {
+          if (!r.ok) throw new Error();
+          f.reset(); cart = {}; draw();
+          $('msg').textContent = 'وصلنا طلبك، بنتواصل معك لتأكيده';
+        })
+        .catch(function () { $('msg').textContent = 'ما انرسل الطلب، حاول مرة ثانية'; })
+        .finally(function () { send.disabled = false; });
+    };
+  </script>
 
 </body>
 </html>
